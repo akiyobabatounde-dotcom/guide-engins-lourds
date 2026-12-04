@@ -5,6 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Merci ! – Guide pratique des engins lourds</title>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@800;900&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<!-- Meta Pixel Code -->
+<script>
+!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+n.queue=[];t=b.createElement(e);t.async=!0;
+t.src=v;s=b.getElementsByTagName(e)[0];
+s.parentNode.insertBefore(t,s)}(window, document,'script',
+'https://connect.facebook.net/en_US/fbevents.js');
+fbq('init', '1962082028532991');
+fbq('track', 'PageView');
+</script>
+<noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1962082028532991&ev=PageView&noscript=1"/></noscript>
+<!-- End Meta Pixel Code -->
 </head>
 <body style="margin:0;background:#141414;color:#f4f1ea;font-family:Inter,system-ui,sans-serif">
 <main style="max-width:620px;margin:0 auto;padding:64px 24px;text-align:center">
@@ -25,7 +39,9 @@ const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxkVoZOJ4IRxWi-
     try {
       const r = await fetch(APPS_SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "check", session_id: sid }) });
       const d = await r.json();
-      if (d.sent) { etat.textContent = "C'est bon : le guide vient d'être envoyé à " + (d.email || "ton adresse e-mail") + "."; return; }
+      if (d.sent) {
+        try { if (window.fbq && localStorage.getItem("guide_px") !== sid) { fbq("track", "Purchase", { value: Number(localStorage.getItem("guide_val") || 5000), currency: localStorage.getItem("guide_dev") || "XOF", content_name: "Guide pratique des engins lourds" }); localStorage.setItem("guide_px", sid); } } catch (_) {}
+        etat.textContent = "C'est bon : le guide vient d'être envoyé à " + (d.email || "ton adresse e-mail") + "."; return; }
     } catch (_) {}
     await new Promise(res => setTimeout(res, 10000));
   }

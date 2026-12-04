@@ -19,6 +19,20 @@ a{color:#F2B705}a:hover{color:#ffd23f}
 .faq summary::-webkit-details-marker{display:none}
 </style>
 <style>.cta2:hover{background:#000!important} *{box-sizing:border-box} img{max-width:100%}</style>
+<!-- Meta Pixel Code -->
+<script>
+!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+n.queue=[];t=b.createElement(e);t.async=!0;
+t.src=v;s=b.getElementsByTagName(e)[0];
+s.parentNode.insertBefore(t,s)}(window, document,'script',
+'https://connect.facebook.net/en_US/fbevents.js');
+fbq('init', '1962082028532991');
+fbq('track', 'PageView');
+</script>
+<noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1962082028532991&ev=PageView&noscript=1"/></noscript>
+<!-- End Meta Pixel Code -->
 </head>
 <body>
 <div style="font-family: Inter, system-ui, sans-serif; color: #f4f1ea; background: #141414; line-height: 1.55">
@@ -213,6 +227,10 @@ document.getElementById("commande").addEventListener("submit", async (e) => {
   if (!APPS_SCRIPT_URL) { window.location.href = LIEN_SASPAY; return; }
   const libelle = btn.innerHTML;
   btn.disabled = true; btn.textContent = "Ouverture du paiement…"; msg.textContent = "";
+  const dev = pays === "CD" ? "CDF" : (["CM","GA","CG","TD","CF","GQ"].includes(pays) ? "XAF" : "XOF");
+  const val = pays === "CD" ? 20000 : 5000;
+  try { if (window.fbq) fbq("track", "InitiateCheckout", { value: val, currency: dev, content_name: "Guide pratique des engins lourds" }); } catch (_) {}
+  try { localStorage.setItem("guide_dev", dev); localStorage.setItem("guide_val", String(val)); } catch (_) {}
   try {
     const r = await fetch(APPS_SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify({ action: "create", nom, email, tel, pays }) });
