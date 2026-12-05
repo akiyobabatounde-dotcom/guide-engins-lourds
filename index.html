@@ -184,6 +184,7 @@ fbq('track', 'PageView');
 <div id="attIcone" style="font-size: 44px; line-height: 1">📲</div>
 <p id="attTitre" style="font-family: Archivo, sans-serif; font-weight: 900; font-size: 22px; margin: 12px 0 8px">Regarde ton téléphone</p>
 <p id="attTexte" style="margin: 0 0 12px; font-size: 16px"></p>
+<div id="attBarre" style="height: 8px; background: #eee; border-radius: 99px; overflow: hidden; margin: 0 0 10px"><div id="attBarreIn" style="height: 100%; width: 0; background: #F2B705; transition: width 1s linear"></div></div>
 <p id="attMinuteur" style="margin: 0; font-size: 14px; font-weight: 700; color: #555"></p>
 <button id="attRetour" type="button" style="display: none; margin-top: 14px; background: #141414; color: #F2B705; border: 0; cursor: pointer; font-weight: 800; font-size: 16px; padding: 14px 20px; border-radius: 12px; font-family: inherit">Réessayer</button>
 </div>
@@ -244,14 +245,15 @@ const RESEAUX = {
   CM: [["mtn_cm","MTN MoMo"],["orange_cm","Orange Money"]],
   GA: [["airtel_ga","Airtel Money"],["moov_ga","Moov Money"]],
   CG: [["mtn_cg","MTN MoMo"],["airtel_cg","Airtel Money"]],
-  CD: [["airtel_cd","Airtel Money"],["orange_cd","Orange Money"],["vodacom_cd","M-Pesa (Vodacom)"],["afrimoney_cd","Afrimoney"]]
+  CD: [["airtel_cd","Airtel Money"],["orange_cd","Orange Money"],["vodacom_cd","M-Pesa (Vodacom)"],["afrimoney_cd","Afrimoney"]],
+  GN: [["orange_gn","Orange Money"],["mtn_gn","MTN MoMo"]]
 };
 const OTP = {
   orange_ci: "Orange Money Côte d'Ivoire demande un code : compose #144*82#, choisis l'option 2, puis saisis ici le code reçu.",
   orange_bf: "Orange Money Burkina demande un code : compose *144*4*6*5250# puis saisis ici le code reçu."
 };
 const EXEMPLES = { BJ: "01 97 00 00 00", TG: "90 00 00 00", CI: "07 00 00 00 00", SN: "77 000 00 00", BF: "70 00 00 00", ML: "70 00 00 00",
-  NE: "90 00 00 00", CM: "6 70 00 00 00", GA: "077 00 00 00", CG: "06 600 00 00", CD: "097 000 00 00" };
+  NE: "90 00 00 00", GN: "620 00 00 00", CM: "6 70 00 00 00", GA: "077 00 00 00", CG: "06 600 00 00", CD: "097 000 00 00" };
 const selReseau = document.getElementById("reseau");
 const elTel = document.getElementById("tel");
 function direct() { return !!RESEAUX[selPays.value]; }
@@ -282,6 +284,7 @@ function panneau(icone, titre, texte, minuteur, retour) {
   document.getElementById("attTexte").textContent = texte;
   document.getElementById("attMinuteur").textContent = minuteur || "";
   document.getElementById("attRetour").style.display = retour ? "inline-block" : "none";
+  document.getElementById("attBarre").style.display = minuteur ? "block" : "none";
 }
 document.getElementById("attRetour").addEventListener("click", () => {
   att.style.display = "none"; form.style.display = "flex";
@@ -294,34 +297,41 @@ async function appel(corps) {
 function achatPixel(sid) {
   try { if (window.fbq && localStorage.getItem("guide_px") !== sid) { fbq("track", "Purchase", { value: Number(localStorage.getItem("guide_val") || 5000), currency: localStorage.getItem("guide_dev") || "XOF", content_name: "Guide pratique des engins lourds" }); localStorage.setItem("guide_px", sid); } } catch (_) {}
 }
-async function suivre(sid, prix) {
-  const debut = Date.now(), DUREE = 180000;
-  let fini = false;
+let suiviFini = false;
+function minuteur(debut) {
+  const DUREE = 180000;
+  suiviFini = false;
   const tic = setInterval(() => {
-    if (fini) return clearInterval(tic);
-    const reste = Math.max(0, Math.ceil((DUREE - (Date.now() - debut)) / 1000));
+    if (suiviFini) return clearInterval(tic);
+    const ecoule = Date.now() - debut, reste = Math.max(0, Math.ceil((DUREE - ecoule) / 1000));
+    document.getElementById("attBarreIn").style.width = Math.min(100, ecoule / DUREE * 100) + "%";
     document.getElementById("attMinuteur").textContent = reste > 0 ? "En attente de ta validation… " + Math.floor(reste / 60) + ":" + String(reste % 60).padStart(2, "0") : "";
   }, 1000);
+}
+async function suivre(sid, debut) {
+  const DUREE = 180000;
+  let attente = 0;
   while (Date.now() - debut < 600000) {
-    await new Promise(res => setTimeout(res, 4000));
+    await new Promise(res => setTimeout(res, attente));
+    attente = 3000;
     let d = null;
     try { d = await appel({ action: "check", session_id: sid }); } catch (_) {}
     if (d && d.sent) {
-      fini = true; achatPixel(sid);
+      suiviFini = true; achatPixel(sid);
       panneau("✅", "Paiement reçu, merci !", "Ton guide vient d'être envoyé à " + (d.email || "ton adresse e-mail") + ". Regarde aussi dans les spams ou l'onglet Promotions.", "", false);
       return;
     }
     if (d && d.status === "FAILED") {
-      fini = true;
+      suiviFini = true;
       panneau("❌", "Le paiement n'a pas abouti", "Le paiement a été refusé ou annulé (solde insuffisant, code erroné ou délai dépassé). Tu peux réessayer.", "", true);
       return;
     }
-    if (Date.now() - debut > DUREE && !fini) {
-      document.getElementById("attTexte").textContent = "Pas encore de confirmation. Si tu as validé, le guide arrivera par e-mail dans quelques minutes. Sinon, compose le menu de ton Mobile Money pour voir les paiements en attente, ou réessaie.";
+    if (Date.now() - debut > DUREE) {
+      document.getElementById("attTexte").textContent = "Pas encore de confirmation. Si tu as validé, le guide arrivera par e-mail dans quelques minutes. Sinon, ouvre le menu de ton Mobile Money pour voir les paiements en attente, ou réessaie.";
       document.getElementById("attRetour").style.display = "inline-block";
     }
   }
-  fini = true;
+  suiviFini = true;
 }
 async function pagePaiement(corps, btn, libelle, msg) {
   try {
@@ -349,18 +359,20 @@ form.addEventListener("submit", async (e) => {
   try { if (window.fbq) fbq("track", "InitiateCheckout", { value: val, currency: dev, content_name: "Guide pratique des engins lourds" }); } catch (_) {}
   try { localStorage.setItem("guide_dev", dev); localStorage.setItem("guide_val", String(val)); } catch (_) {}
   if (!direct()) return pagePaiement(corps, btn, libelle, msg);
+  const debut = Date.now();
+  const prix = prixPour(pays).replace(/ /g, "\u00a0");
+  panneau("📲", "Regarde ton téléphone", "Une demande de paiement de " + prix + " (+ frais de l'opérateur) va arriver sur le " + corps.tel + ". Elle peut mettre jusqu'à 1 minute. Quand elle arrive, tape ton code secret Mobile Money pour valider. Ne ferme pas cette page.", "En attente de ta validation… 3:00", false);
+  minuteur(debut);
   let d = null;
   try { d = await appel(Object.assign({}, corps, { action: "pay", network: selReseau.value, otp: document.getElementById("otp").value.trim() })); } catch (_) {}
   if (d && d.ok && d.checkout_url) {
+    suiviFini = true;
     try { localStorage.setItem("guide_sid", d.session_id); localStorage.setItem("guide_email", corps.email); } catch (_) {}
     window.location.href = d.checkout_url; return;
   }
-  if (d && d.ok) {
-    const prix = prixPour(pays).replace(/ /g, "\u00a0");
-    panneau("📲", "Regarde ton téléphone", "Une demande de paiement de " + prix + " (+ frais de l'opérateur) arrive sur le " + corps.tel + ". Tape ton code secret Mobile Money pour valider. Ne ferme pas cette page.", "En attente de ta validation… 3:00", false);
-    suivre(d.session_id, prix);
-    return;
-  }
+  if (d && d.ok) { suivre(d.session_id, debut); return; }
+  suiviFini = true;
+  att.style.display = "none"; form.style.display = "flex";
   if (d && d.otp_required) { document.getElementById("blocOtp").style.display = "flex"; msg.textContent = d.error; btn.disabled = false; btn.innerHTML = libelle; return; }
   if (d && !d.fallback && d.error) { msg.textContent = d.error; btn.disabled = false; btn.innerHTML = libelle; return; }
   btn.textContent = "Ouverture de la page de paiement…";
